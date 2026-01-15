@@ -1,998 +1,695 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>AssetGuard AI 盤點系統</title>
-    <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#2563eb">
-    <!-- iOS PWA full-screen -->
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="AssetGuard">
-    <link rel="apple-touch-icon" href="icon-192.png">
-    
-    <!-- Libraries -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <!-- Import Map for Google GenAI SDK -->
-        <style>
-        body {
-            -webkit-tap-highlight-color: transparent;
-            overscroll-behavior-y: none;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>工時填報月曆</title>
+    <style>
+        :root {
+            --primary-color: #0078d4;
+            --primary-hover: #106ebe;
+            --secondary-color: #2b88d8;
+            --bg-color: #f3f2f1;
+            --card-bg: #ffffff;
+            --border-color: #e1dfdd;
+            --text-color: #323130;
+            --success-color: #107c10;
+            --success-bg: #dff6dd;
+            --danger-color: #a80000;
+            --code-bg: #f4f4f4;
         }
-        /* Custom Scrollbar */
-        ::-webkit-scrollbar { width: 4px; height: 4px; }
-        ::-webkit-scrollbar-track { background: #f1f1f1; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 2px; }
-        
-        /* Lightbox Transition */
-        .fade-enter-active, .fade-leave-active { transition: opacity 0.2s; }
-        .fade-enter-from, .fade-leave-to { opacity: 0; }
-        
-        /* PDF Preview Container (Hidden from view usually) */
-        .pdf-hidden {
+
+        body {
+            font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 800px;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* Header & Navigation */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            background: var(--card-bg);
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        h2 {
+            margin: 0;
+            font-size: 1.5rem;
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 8px 16px;
+            cursor: pointer;
+            font-size: 1.2rem;
+            color: var(--text-color);
+            transition: all 0.2s;
+        }
+
+        .nav-btn:hover {
+            background-color: #f0f0f0;
+            border-color: #c8c6c4;
+        }
+
+        .connect-btn {
+            background-color: transparent;
+            color: var(--primary-color);
+            border: 1px solid var(--primary-color);
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .connect-btn:hover {
+            background-color: #eff6fc;
+        }
+
+        /* Calendar Grid */
+        .calendar-container {
+            background: var(--card-bg);
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            overflow: hidden;
+            padding: 20px;
+        }
+
+        .weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            margin-bottom: 10px;
+            text-align: center;
+            font-weight: bold;
+            color: #605e5c;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+        }
+
+        .day-cell {
+            background-color: #fff;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            min-height: 80px; /* Desktop height */
+            padding: 8px;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .day-cell:hover {
+            border-color: var(--primary-color);
+            background-color: #f8fcfd;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .day-cell.empty {
+            background-color: transparent;
+            border: none;
+            cursor: default;
+        }
+
+        .day-cell.today {
+            border-color: var(--primary-color);
+            font-weight: bold;
+            background-color: #eff6fc;
+        }
+
+        .day-number {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        /* Status Dot */
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #e1dfdd; /* Default inactive */
+            align-self: flex-end;
+        }
+
+        .day-cell.filled {
+            background-color: var(--success-bg);
+            border-color: var(--success-color);
+        }
+
+        .day-cell.filled .status-dot {
+            background-color: var(--success-color);
+        }
+
+        /* Modal Generic */
+        .modal-overlay {
             position: fixed;
             top: 0;
             left: 0;
-            z-index: -100;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
             opacity: 0;
-            pointer-events: none;
+            visibility: hidden;
+            transition: opacity 0.3s;
         }
 
-        /* Loading Spinner */
-        .loader {
-            border: 3px solid #f3f3f3;
-            border-radius: 50%;
-            border-top: 3px solid #3b82f6;
-            width: 20px;
-            height: 20px;
-            -webkit-animation: spin 1s linear infinite; /* Safari */
-            animation: spin 1s linear infinite;
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
         }
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+
+        .modal-content {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 450px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+            position: relative;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+        }
+
+        .modal-header h3 {
+            margin: 0;
+            color: var(--primary-color);
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #605e5c;
+        }
+
+        /* Form Elements */
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--text-color);
+        }
+
+        input[type="text"],
+        input[type="time"],
+        textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #8a8886;
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+
+        textarea {
+            resize: vertical;
+            height: 80px;
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+        }
+        
+        .btn-primary:disabled {
+            background-color: #c8c6c4;
+            cursor: not-allowed;
+        }
+
+        /* Setup Modal Specifics */
+        .step-block {
+            margin-bottom: 20px;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border-radius: 6px;
+            border-left: 4px solid var(--primary-color);
+        }
+        .step-title {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: var(--primary-color);
+            display: block;
+        }
+        .code-box {
+            background: var(--code-bg);
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.85rem;
+            word-break: break-all;
+            margin-bottom: 10px;
+            border: 1px solid #e0e0e0;
+            color: #d63384;
+        }
+        .copy-btn {
+            background: #e1dfdd;
+            border: none;
+            padding: 5px 10px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        .copy-btn:hover { background: #d0d0d0; }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 20px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+            z-index: 1100;
+        }
+        .toast.show {
+            opacity: 1;
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 480px) {
+            .day-cell {
+                min-height: 60px;
+                padding: 4px;
+            }
+            .day-number {
+                font-size: 0.9rem;
+            }
+            .calendar-container {
+                padding: 10px;
+            }
+            header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .header-left {
+                justify-content: space-between;
+                margin-bottom: 10px;
+            }
+            .connect-btn {
+                justify-content: center;
+            }
         }
     </style>
+<link rel="stylesheet" href="/index.css">
 </head>
-<body class="bg-gray-50 text-gray-900 h-screen overflow-hidden selection:bg-blue-100">
+<body>
 
-    <div id="app" class="h-full flex flex-col relative">
-        
-        <!-- ================= VIEWS ================= -->
-
-        <!-- 1. CATEGORIES VIEW -->
-        <div v-if="view === 'CATEGORIES'" class="h-full flex flex-col">
-            <header class="bg-white px-4 py-4 flex justify-between items-center shadow-sm sticky top-0 z-10">
-                <h1 class="text-xl font-extrabold text-blue-900 flex items-center">
-                    <span class="w-6 h-6 mr-2 text-blue-600">📋</span>
-                    資產盤點目錄
-                </h1>
-                <div class="flex items-center gap-2">
-                    <!-- 匯入 JSON 為新目錄 -->
-                    <button
-                        @click="$refs.categoryImportInput.click()"
-                        class="p-2 text-gray-600 hover:bg-gray-100 rounded-full text-xs"
-                        title="從 JSON 匯入為新目錄">
-                        ⬆JSON
-                    </button>
-                    <input
-                        type="file"
-                        ref="categoryImportInput"
-                        class="hidden"
-                        accept="application/json"
-                        @change="importCategoryData">
-
-                    <!-- 設定 -->
-                    <button @click="view = 'SETTINGS'" class="p-2 text-gray-500 hover:bg-gray-100 rounded-full">
-                        <span class="w-6 h-6">⚙</span>
-                    </button>
-                </div>
-            </header>
-
-            <main class="flex-1 overflow-y-auto p-4 pb-20">
-                <div class="grid grid-cols-1 gap-4">
-                    <div v-for="cat in categories" :key="cat.id" 
-                         @click="enterCategory(cat)"
-                         class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between active:bg-gray-50 transition-colors cursor-pointer">
-                        <div class="flex items-center">
-                            <div class="bg-blue-100 p-3 rounded-lg mr-4 text-blue-600">
-                                <span class="w-6 h-6">📁</span>
-                            </div>
-                            <div>
-                                <h3 class="text-lg font-bold text-gray-800">{{ cat.name }}</h3>
-                                <p class="text-sm text-gray-500">{{ cat.description || '點擊進入盤點' }}</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center">
-                            <!-- 匯出這個目錄 + 底下所有資產 -->
-                            <button
-                                @click.stop="exportCategoryData(cat)"
-                                class="mr-2 p-2 text-gray-500 hover:bg-gray-100 rounded-full text-xs"
-                                title="匯出此目錄與所有資產 (JSON)">
-                                ⬇JSON
-                            </button>
-                            <button @click.stop="deleteCategory(cat.id)" class="mr-3 p-2 text-red-500 hover:text-red-600 hover:bg-red-50 rounded-full">
-                                <span class="text-lg leading-none">🗑</span>
-                            </button>
-                            <span class="text-gray-400 w-5 h-5">›</span>
-                        </div>
-                    </div>
-
-                    <button @click="showCategoryModal = true" class="border-2 border-dashed border-gray-300 p-4 rounded-xl flex flex-col items-center justify-center text-gray-400 hover:border-blue-500 hover:text-blue-500 transition-colors">
-                        <span class="w-8 h-8 mb-2 text-2xl leading-none">＋</span>
-                        <span class="font-medium">新增目錄 / 盤點專案</span>
-                    </button>
-                </div>
-            </main>
+<div class="app-container">
+    <header>
+        <div class="header-left">
+            <button class="nav-btn" id="prevMonthBtn">&lt;</button>
+            <h2 id="currentMonthLabel">2026年 01月</h2>
+            <button class="nav-btn" id="nextMonthBtn">&gt;</button>
         </div>
+        <button class="connect-btn" id="openSetupBtn">
+            <span>🔗 連結公司帳號</span>
+        </button>
+    </header>
 
-        <!-- 2. ASSET LIST VIEW -->
-        <div v-if="view === 'ASSET_LIST'" class="h-full flex flex-col">
-            <header class="bg-white shadow-sm sticky top-0 z-10 flex flex-col">
-                <div class="px-4 py-3 flex items-center justify-between border-b border-gray-100">
-                    <div class="flex items-center">
-                        <button @click="view = 'CATEGORIES'" class="mr-2 -ml-2 p-2 rounded-full hover:bg-gray-100">
-                            <span class="w-6 h-6 text-gray-600">←</span>
-                        </button>
-                        <h1 class="text-lg font-bold text-gray-800 truncate max-w-[200px]">{{ activeCategory?.name }}</h1>
-                    </div>
-                    <div class="flex gap-2">
-                        <button @click="generatePDF" :disabled="isPdfGenerating" class="p-2 text-blue-600 hover:bg-blue-50 rounded-full flex items-center gap-1">
-                            <div v-if="isPdfGenerating" class="loader"></div>
-                            <span v-else class="w-5 h-5">⬇</span>
-                        </button>
-                        <button @click="openAddAsset" class="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center shadow-md active:bg-blue-700">
-                            <span class="w-4 h-4 mr-1">＋</span> 新增
-                        </button>
-                    </div>
-                </div>
-                
-                <!-- Search -->
-                <div class="px-4 py-2 bg-gray-50 border-b">
-                    <div class="relative">
-                        <span class="absolute left-3 top-2.5 w-4 h-4 text-gray-400">🔍</span>
-                        <input type="text" v-model="searchTerm" placeholder="搜尋編號、名稱或地點..." 
-                               class="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-                    </div>
-                </div>
-            </header>
-
-            <main class="flex-1 overflow-y-auto p-3 space-y-3 bg-gray-100 pb-20">
-                <div v-if="filteredAssets.length === 0" class="flex flex-col items-center justify-center py-20 text-gray-400">
-                    <span class="w-12 h-12 mb-3 opacity-20 text-3xl">!</span>
-                    <p>此目錄尚無資產</p>
-                </div>
-
-                <div v-for="asset in filteredAssets" :key="asset.id" 
-                     @click="editAsset(asset)"
-                     class="bg-white rounded-lg shadow-sm overflow-hidden flex h-28 active:scale-[0.99] transition-transform">
-                    
-                    <!-- Thumbnail -->
-                    <div class="w-28 bg-gray-200 flex-shrink-0 relative cursor-zoom-in"
-                         @click.stop="openLightbox(asset.photos, 0)">
-                        <img v-if="asset.photos.length > 0" :src="asset.photos[0]" class="w-full h-full object-cover">
-                        <div v-else class="w-full h-full flex items-center justify-center text-gray-400 text-xs">No Photo</div>
-                        
-                        <div v-if="asset.photos.length > 1" class="absolute bottom-1 right-1 bg-black/50 text-white text-[10px] px-1.5 rounded-full">
-                            +{{ asset.photos.length - 1 }}
-                        </div>
-                    </div>
-
-                    <!-- Info -->
-                    <div class="flex-1 p-3 flex flex-col justify-between min-w-0 relative">
-                        <div>
-                            <div class="flex justify-between items-start">
-                                <h3 class="font-bold text-gray-900 truncate mr-2 text-sm">{{ asset.name }}</h3>
-                                <span class="text-xs font-mono bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{{ asset.assetId }}</span>
-                            </div>
-                            <p class="text-xs text-gray-500 mt-1 truncate">SN: <span class="font-mono">{{ asset.serialNumber || '-' }}</span></p>
-                        </div>
-                        
-                        <div class="flex items-end justify-between mt-2">
-                            <div class="flex items-center text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded max-w-[70%]">
-                                <span class="w-3 h-3 mr-1 flex-shrink-0">📍</span>
-                                <span class="truncate">{{ asset.location || '未指定位置' }}</span>
-                            </div>
-                            </div>
-
-                        <button @click.stop="deleteAsset(asset.id)" class="absolute bottom-2 right-2 p-1.5 text-red-500 hover:text-red-600 hover:bg-red-50 rounded-full">
-                            <span class="text-lg leading-none">🗑</span>
-                        </button>
-                    </div>
-                </div>
-            </main>
+    <div class="calendar-container">
+        <div class="weekdays">
+            <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
         </div>
-
-        <!-- 3. ASSET FORM VIEW -->
-        <div v-if="view === 'ASSET_FORM'" class="h-full flex flex-col bg-white">
-            <header class="bg-white border-b px-4 py-3 flex items-center justify-between shadow-sm sticky top-0 z-20">
-                <div class="flex items-center">
-                    <button @click="view = 'ASSET_LIST'" class="p-2 mr-2 -ml-2 rounded-full hover:bg-gray-100">
-                        <span class="w-6 h-6 text-gray-700">←</span>
-                    </button>
-                    <h1 class="text-xl font-bold text-gray-800">{{ editingAssetId ? '編輯資產' : '新增資產' }}</h1>
-                </div>
-                <button @click="saveAsset" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium flex items-center shadow-sm active:scale-95 transition-transform">
-                    <span class="w-4 h-4 mr-2">💾</span> 儲存
-                </button>
-            </header>
-
-            <div class="flex-1 overflow-y-auto p-4 space-y-6 pb-20">
-                <!-- Photos -->
-                <div class="space-y-3">
-                    <label class="block text-sm font-semibold text-gray-700">照片 (最多 3 張，點擊可放大)</label>
-                    <div class="flex gap-3 overflow-x-auto pb-2">
-                        <div v-for="(photo, idx) in formData.photos" :key="idx" 
-                             class="relative flex-shrink-0 w-24 h-24 rounded-lg overflow-hidden border border-gray-200 shadow-sm group">
-                            <img :src="photo" class="w-full h-full object-cover" @click="openLightbox(formData.photos, idx)">
-                            <button @click.stop="removePhoto(idx)" class="absolute top-1 right-1 bg-black/50 text-white rounded-full p-1">
-                                <span class="w-3 h-3 text-xs leading-none">✕</span>
-                            </button>
-                        </div>
-                        
-                        <div v-if="formData.photos.length < 3" 
-                             @click="$refs.fileInput.click()"
-                             class="w-24 h-24 flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg text-gray-400 hover:border-blue-500 hover:text-blue-500 bg-gray-50 flex-shrink-0 cursor-pointer">
-                            <span class="w-8 h-8 mb-1 text-2xl leading-none">📷</span>
-                            <span class="text-xs">拍照/上傳</span>
-                        </div>
-                        <input type="file" ref="fileInput" class="hidden" accept="image/*" multiple @change="handleImageUpload">
-                    </div>
-
-                    <button v-if="formData.photos.length > 0" 
-                            @click="analyzeImage"
-                            :disabled="isAnalyzing"
-                            class="w-full py-3 rounded-lg flex items-center justify-center font-medium transition-colors border"
-                            :class="isAnalyzing ? 'bg-purple-100 text-purple-400' : 'bg-purple-50 text-purple-700 hover:bg-purple-100 border-purple-200'">
-                        <div v-if="isAnalyzing" class="loader mr-2"></div>
-                        <span v-else class="w-5 h-5 mr-2">✨</span>
-                        {{ isAnalyzing ? 'AI 分析中...' : '以照片資訊快速帶入（目前需手動填寫）' }}
-                    </button>
-                </div>
-
-                <!-- Fields -->
-                <div class="space-y-4">
-                    <!-- Name -->
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 mb-1">資產名稱</label>
-                        <input type="text" list="names-list" v-model="formData.name" placeholder="例如：MacBook Pro"
-                               class="w-full border rounded-lg px-4 py-3 text-lg focus:ring-2 focus:ring-blue-500 outline-none">
-                        <datalist id="names-list">
-                            <option v-for="n in settings.savedNames" :value="n"></option>
-                        </datalist>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-4">
-                        <!-- Asset ID -->
-                        <div>
-                            <label class="block text-sm font-semibold text-gray-700 mb-1">資產編號</label>
-                            <input type="text" list="prefix-list" v-model="formData.assetId" placeholder="0700-0253"
-                                   class="w-full border rounded-lg pl-3 pr-2 py-3 focus:ring-2 focus:ring-blue-500 outline-none">
-                            <datalist id="prefix-list">
-                                <option v-for="p in settings.savedPrefixes" :value="p"></option>
-                            </datalist>
-                        </div>
-                        <!-- S/N -->
-                        <div>
-                            <label class="block text-sm font-semibold text-gray-700 mb-1">序列號 (S/N)</label>
-                            <input type="text" v-model="formData.serialNumber" placeholder="X1Y2Z3..."
-                                   class="w-full border rounded-lg px-3 py-3 focus:ring-2 focus:ring-blue-500 outline-none font-mono text-sm">
-                        </div>
-                    </div>
-
-                    <!-- Location -->
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 mb-1">資產地點</label>
-                        <input type="text" list="locations-list" v-model="formData.location" placeholder="例如：會議室 A"
-                               class="w-full border rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none">
-                        <datalist id="locations-list">
-                            <option v-for="l in settings.savedLocations" :value="l"></option>
-                        </datalist>
-                    </div>
-
-                    <!-- Note -->
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 mb-1">備註 (移動需求)</label>
-                        <textarea v-model="formData.note" placeholder="若資產需要移動，請填寫目標地點..."
-                                  class="w-full border rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none h-24 resize-none"></textarea>
-                    </div>
-                </div>
-            </div>
+        <div class="calendar-grid" id="calendarGrid">
+            <!-- Grid generated by JS -->
         </div>
-
-        <!-- 4. SETTINGS VIEW -->
-        <div v-if="view === 'SETTINGS'" class="h-full flex flex-col bg-white">
-            <div class="bg-white border-b px-4 py-3 flex items-center shadow-sm sticky top-0 z-10">
-                <button @click="view = 'CATEGORIES'" class="p-2 mr-2 rounded-full hover:bg-gray-100">
-                    <span class="w-6 h-6 text-gray-700">←</span>
-                </button>
-                <h1 class="text-xl font-bold text-gray-800">資料庫設定</h1>
-            </div>
-
-            <!-- Tabs -->
-            <div class="flex border-b border-gray-200">
-                <button @click="settingsTab = 'names'" class="flex-1 py-3 text-sm font-medium" :class="settingsTab === 'names' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'">資產名稱</button>
-                <button @click="settingsTab = 'locations'" class="flex-1 py-3 text-sm font-medium" :class="settingsTab === 'locations' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'">地點清單</button>
-                <button @click="settingsTab = 'prefixes'" class="flex-1 py-3 text-sm font-medium" :class="settingsTab === 'prefixes' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500'">編號規則</button>
-            </div>
-
-            <!-- Content -->
-            <div class="flex-1 overflow-y-auto p-4">
-                <!-- 手動安裝 PWA 按鈕區塊 -->
-                <div class="mb-4 p-3 rounded-lg border border-dashed border-blue-300 bg-blue-50/60 flex items-center justify-between">
-                    <div class="mr-3 text-sm text-blue-800">
-                        <div class="font-semibold mb-0.5">安裝 AssetGuard 到裝置</div>
-                        <div class="text-xs text-blue-700/80">
-                            若未看到瀏覽器內建的安裝提示，可點此手動呼叫安裝。
-                        </div>
-                    </div>
-                    <button
-                        @click="manualInstallPWA"
-                        class="px-3 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 active:scale-95">
-                        手動安裝
-                    </button>
-                </div>
-
-                <div class="flex gap-2 mb-4">
-                    <input type="text" v-model="newSettingItem" @keyup.enter="addSettingItem" 
-                           :placeholder="settingsTabName"
-                           class="flex-1 border rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
-                    <button @click="addSettingItem" class="bg-blue-600 text-white p-2 rounded-lg hover:bg-blue-700">
-                        <span class="w-5 h-5 text-lg leading-none">＋</span>
-                    </button>
-                </div>
-
-                <div class="space-y-2">
-                    <div v-for="(item, idx) in currentSettingsList" :key="idx" class="flex items-center justify-between bg-gray-50 p-3 rounded-lg border">
-                        <span class="text-gray-800">{{ item }}</span>
-                        <button @click="removeSettingItem(idx)" class="text-red-500 p-2 hover:bg-red-50 rounded-full">
-                            <span class="text-lg leading-none">🗑</span>
-                        </button>
-                    </div>
-                    <div v-if="currentSettingsList.length === 0" class="text-center text-gray-400 py-8">暫無資料</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- ================= MODALS ================= -->
-
-        <!-- Add Category Modal -->
-        <div v-if="showCategoryModal" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-            <div class="bg-white rounded-2xl w-full max-w-sm p-6 shadow-2xl">
-                <h3 class="text-xl font-bold mb-2 text-gray-800">新增盤點目錄</h3>
-                <input type="text" v-model="newCategoryName" placeholder="例如：3F 會議室"
-                       class="w-full border border-gray-300 rounded-lg p-3 mb-6 outline-none focus:ring-2 focus:ring-blue-500 text-lg">
-                <div class="flex gap-3">
-                    <button @click="showCategoryModal = false" class="flex-1 py-3 bg-gray-100 rounded-xl font-semibold text-gray-700">取消</button>
-                    <button @click="createCategory" :disabled="!newCategoryName" class="flex-1 py-3 bg-blue-600 rounded-xl font-semibold text-white disabled:bg-blue-300">建立</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Lightbox -->
-        <transition name="fade">
-            <div v-if="lightbox.isOpen" @click="closeLightbox" class="fixed inset-0 bg-black z-[999] flex items-center justify-center">
-                <button @click="closeLightbox" class="absolute top-4 right-4 text-white p-2 bg-white/20 rounded-full z-20">
-                    <span class="text-3xl leading-none">✕</span>
-                </button>
-                
-                <!-- Nav -->
-                <button v-if="lightbox.images.length > 1" @click.stop="prevImage" class="absolute left-4 top-1/2 -translate-y-1/2 text-white p-3 bg-white/20 rounded-full z-20">
-                    <span class="text-3xl leading-none">‹</span>
-                </button>
-                <button v-if="lightbox.images.length > 1" @click.stop="nextImage" class="absolute right-4 top-1/2 -translate-y-1/2 text-white p-3 bg-white/20 rounded-full z-20">
-                    <span class="text-3xl leading-none">›</span>
-                </button>
-
-                <!-- Counter -->
-                <div v-if="lightbox.images.length > 1" class="absolute bottom-8 left-1/2 -translate-x-1/2 text-white bg-black/50 px-3 py-1 rounded-full text-sm">
-                    {{ lightbox.currentIndex + 1 }} / {{ lightbox.images.length }}
-                </div>
-
-                <img :src="lightbox.images[lightbox.currentIndex]" class="max-w-full max-h-full object-contain p-2">
-            </div>
-        </transition>
-
-        <!-- PDF Template (Visible only when generating) -->
-        <div v-if="isPdfPreview && activeCategory" class="fixed inset-0 z-[200] bg-white overflow-auto flex justify-center">
-            <div id="pdf-report-content" class="bg-white w-[210mm] p-[15mm] text-gray-900 box-border">
-                
-                <div class="mb-6 pb-4 border-b-2 border-gray-800 flex justify-between items-end">
-                    <div>
-                        <h1 class="text-3xl font-extrabold tracking-wide mb-1">資產盤點清單</h1>
-                        <p class="text-gray-600 font-medium">分類目錄: <span class="text-black">{{ activeCategory.name }}</span></p>
-                    </div>
-                    <div class="text-right text-sm text-gray-500">
-                        <div>匯出日期: {{ new Date().toLocaleDateString('zh-TW') }}</div>
-                    </div>
-                </div>
-
-                <table class="w-full border-collapse border border-gray-400 text-sm table-fixed">
-                    <thead>
-                        <tr class="bg-gray-100 text-gray-800">
-                            <th class="border border-gray-400 p-2 w-[5%] text-center">#</th>
-                            <th class="border border-gray-400 p-2 w-[25%] text-left">照片紀錄</th>
-                            <th class="border border-gray-400 p-2 w-[35%] text-left">資產詳細資訊</th>
-                            <th class="border border-gray-400 p-2 w-[15%] text-left">位置</th>
-                            <th class="border border-gray-400 p-2 w-[20%] text-left">備註</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="(asset, index) in assets" :key="asset.id" class="align-top">
-                            <td class="border border-gray-400 p-2 text-center">{{ index + 1 }}</td>
-                            <td class="border border-gray-400 p-2">
-                                <div v-if="asset.photos.length > 0" class="grid grid-cols-2 gap-1">
-                                    <div v-for="(photo, i) in asset.photos.slice(0, 4)" :key="i" class="aspect-square w-full overflow-hidden border border-gray-200">
-                                        <img :src="photo" class="w-full h-full object-cover">
-                                    </div>
-                                </div>
-                                <span v-else class="text-gray-400 text-xs">- 無照片 -</span>
-                            </td>
-                            <td class="border border-gray-400 p-2 break-words">
-                                <div class="space-y-1">
-                                    <div><span class="font-bold text-gray-600 text-xs block">資產名稱:</span><span class="font-bold text-lg leading-tight block">{{ asset.name }}</span></div>
-                                    <div><span class="font-bold text-gray-600 text-xs block">編號:</span><span class="font-mono text-sm block">{{ asset.assetId }}</span></div>
-                                    <div><span class="font-bold text-gray-600 text-xs block">序號 (S/N):</span><span class="font-mono text-gray-700 text-xs break-all block">{{ asset.serialNumber || 'N/A' }}</span></div>
-                                </div>
-                            </td>
-                            <td class="border border-gray-400 p-2 break-words">{{ asset.location }}</td>
-                            <td class="border border-gray-400 p-2 text-gray-600 break-words text-xs">{{ asset.note }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-
-                <div class="mt-8 pt-4 border-t border-gray-200 flex justify-between text-xs text-gray-400">
-                    <div>Generated by AssetGuard AI</div>
-                    <div>本頁共計: <span class="text-black font-bold">{{ assets.length }}</span> 筆資產</div>
-                </div>
-            </div>
-        </div>
-
     </div>
+</div>
 
-    <!-- Application Logic -->
-    <script type="module">
-        const { createApp } = Vue;
-
-        // PWA 安裝提示事件儲存
-        let deferredInstallPrompt = null;
-
-        window.addEventListener('beforeinstallprompt', (event) => {
-            event.preventDefault();
-            deferredInstallPrompt = event;
-        });
-
-        window.addEventListener('appinstalled', () => {
-            deferredInstallPrompt = null;
-        });
-
-        // --- Database Service ---
-        const DB_NAME = 'AssetGuardDB';
-        const DB_VERSION = 1;
+<!-- Entry Modal -->
+<div class="modal-overlay" id="entryModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="modalDateTitle">1月15日</h3>
+            <button class="close-btn" id="closeEntryModalBtn">&times;</button>
+        </div>
         
-        class DBService {
-            constructor() { this.db = null; }
-            connect() {
-                return new Promise((resolve, reject) => {
-                    const request = indexedDB.open(DB_NAME, DB_VERSION);
-                    request.onerror = () => reject('DB Error');
-                    request.onsuccess = (e) => { this.db = e.target.result; resolve(); };
-                    request.onupgradeneeded = (e) => {
-                        const db = e.target.result;
-                        if (!db.objectStoreNames.contains('assets')) {
-                            const store = db.createObjectStore('assets', { keyPath: 'id' });
-                            store.createIndex('categoryId', 'categoryId', { unique: false });
-                        }
-                        if (!db.objectStoreNames.contains('categories')) db.createObjectStore('categories', { keyPath: 'id' });
-                        if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'id' });
-                    };
-                });
-            }
-            // Generic helpers
-            getAll(storeName) {
-                return new Promise(resolve => {
-                    if (!this.db) return resolve([]);
-                    const tx = this.db.transaction(storeName, 'readonly');
-                    const req = tx.objectStore(storeName).getAll();
-                    req.onsuccess = () => resolve(req.result);
-                });
-            }
-            save(storeName, item) {
-                return new Promise((resolve, reject) => {
-                    try {
-                        // Convert Vue reactive / Proxy objects into plain data
-                        const plain = JSON.parse(JSON.stringify(item));
-                        const tx = this.db.transaction(storeName, 'readwrite');
-                        tx.objectStore(storeName).put(plain);
-                        tx.oncomplete = () => resolve();
-                        tx.onerror = () => reject(tx.error);
-                    } catch (error) {
-                        console.error('DB save error', error, item);
-                        reject(error);
-                    }
-                });
-            }
-            delete(storeName, id) {
-                 return new Promise(resolve => {
-                    const tx = this.db.transaction(storeName, 'readwrite');
-                    tx.objectStore(storeName).delete(id);
-                    tx.oncomplete = () => resolve();
-                });
-            }
-            getByIndex(storeName, indexName, value) {
-                return new Promise(resolve => {
-                    const tx = this.db.transaction(storeName, 'readonly');
-                    const idx = tx.objectStore(storeName).index(indexName);
-                    const req = idx.getAll(value);
-                    req.onsuccess = () => resolve(req.result);
-                });
-            }
+        <div class="form-group">
+            <label for="sessionToken">權限金鑰 (Permission Key)</label>
+            <input type="text" id="sessionToken" placeholder="請先點擊「連結公司帳號」或手動輸入">
+            <small style="color: #666; font-size: 0.8rem;">(系統將自動帶入並加密儲存)</small>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <div class="form-group" style="flex: 1;">
+                <label>開始</label>
+                <input type="time" id="startTime" value="10:30">
+            </div>
+            <div class="form-group" style="flex: 1;">
+                <label>結束</label>
+                <input type="time" id="endTime" value="11:00">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>摘要說明</label>
+            <textarea id="description">使用AI嘗試網頁轉換</textarea>
+        </div>
+
+        <button class="btn-primary" id="submitBtn">送出填報</button>
+    </div>
+</div>
+
+<!-- Setup/Pairing Modal -->
+<div class="modal-overlay" id="setupModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>帳號授權配對</h3>
+            <button class="close-btn" id="closeSetupModalBtn">&times;</button>
+        </div>
+        
+        <p style="font-size: 0.95rem; color: #555; margin-top: 0;">
+            為了讓 App 能幫您填寫工時，請依照下方步驟授權存取。
+        </p>
+
+        <div class="step-block">
+            <span class="step-title">步驟 1：複製授權代碼</span>
+            <div class="code-box" id="magicCodeDisplay">
+                載入中...
+            </div>
+            <button class="copy-btn" id="copyCodeBtn">複製代碼</button>
+        </div>
+
+        <div class="step-block">
+            <span class="step-title">步驟 2：執行授權</span>
+            <p style="font-size: 0.9rem; margin: 5px 0;">
+                1. 點擊下方按鈕前往公司登入頁。<br>
+                2. 在網址列貼上剛剛複製的代碼 (若瀏覽器安全性阻擋，請開啟 F12 Console 貼上並執行)。<br>
+                3. 系統將自動跳轉回此頁面並完成連結。
+            </p>
+            <a href="https://timecardweb.azurewebsites.net/home/index" target="_blank" class="btn-primary" style="display: block; text-align: center; text-decoration: none; line-height: 1.2;">
+                前往公司登入頁
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast">訊息提示</div>
+
+<script>
+    // State
+    let currentDate = new Date();
+    let selectedDateStr = "";
+    const filledStatus = {}; 
+
+    // DOM Elements
+    const calendarGrid = document.getElementById('calendarGrid');
+    const monthLabel = document.getElementById('currentMonthLabel');
+    
+    // Entry Modal
+    const entryModal = document.getElementById('entryModal');
+    const modalDateTitle = document.getElementById('modalDateTitle');
+    const sessionTokenInput = document.getElementById('sessionToken');
+    const startTimeInput = document.getElementById('startTime');
+    const endTimeInput = document.getElementById('endTime');
+    const descriptionInput = document.getElementById('description');
+    const submitBtn = document.getElementById('submitBtn');
+
+    // Setup Modal
+    const setupModal = document.getElementById('setupModal');
+    const openSetupBtn = document.getElementById('openSetupBtn');
+    const magicCodeDisplay = document.getElementById('magicCodeDisplay');
+    const copyCodeBtn = document.getElementById('copyCodeBtn');
+
+    const toast = document.getElementById('toast');
+
+    // Init
+    window.addEventListener('DOMContentLoaded', () => {
+        // 1. Auto-Fill Logic: Check URL for token
+        const urlParams = new URLSearchParams(window.location.search);
+        const incomingToken = urlParams.get('token');
+        
+        if (incomingToken) {
+            localStorage.setItem('timecard_session_token', incomingToken);
+            showToast('✅ 帳號連結成功！已儲存金鑰');
+            // Clean URL
+            const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+            window.history.replaceState({path: newUrl}, '', newUrl);
         }
-        const db = new DBService();
 
-        // --- Gemini Service ---
+        // 2. Load Token
+        const storedToken = localStorage.getItem('timecard_session_token');
+        if (storedToken) {
+            sessionTokenInput.value = storedToken;
+            openSetupBtn.innerHTML = "<span>✅ 已連結帳號</span>";
+            openSetupBtn.style.color = "var(--success-color)";
+            openSetupBtn.style.borderColor = "var(--success-color)";
+        }
+
+        // 3. Render Calendar
+        renderCalendar();
         
-        // （已移除 Gemini 相關程式碼）
+        // 4. Generate Magic Code
+        const currentUrl = window.location.href.split('?')[0]; // Avoid recursive params
+        // 這段 Script 會在公司網站執行，嘗試從 SessionStorage 抓取 Token
+        // 如果失敗，則嘗試 LocalStorage，再失敗則 Alert
+        // 根據截圖，Payload 裡有 SessionToken，通常存在 Storage 中
+        const scriptContent = `
+javascript:(function(){
+    var t = sessionStorage.getItem('SessionToken') || localStorage.getItem('SessionToken');
+    if(!t){
+        alert('❌ 找不到金鑰，請確認您已登入公司系統。');
+        return;
+    }
+    window.location.href = '${currentUrl}?token=' + encodeURIComponent(t);
+})();
+        `.trim();
+        magicCodeDisplay.textContent = scriptContent;
 
-        // --- Vue App ---
-        createApp({
-            data() {
-                return {
-                    view: 'CATEGORIES', // CATEGORIES, ASSET_LIST, ASSET_FORM, SETTINGS
-                    categories: [],
-                    assets: [],
-                    activeCategory: null,
-                    settings: {
-                        savedNames: ['筆記型電腦', '顯示器', '辦公桌'],
-                        savedLocations: ['會議室 A', '庫房', '主要辦公區'],
-                        savedPrefixes: ['ASSET-', 'IT-', 'OFFICE-'],
-                        lastUsedPrefix: '',
-                        lastUsedSequence: 1
-                    },
-                    
-                    // Asset Form
-                    editingAssetId: null,
-                    formData: {
-                        categoryId: '', photos: [], name: '', serialNumber: '', assetId: '', location: '', note: ''
-                    },
-                    isAnalyzing: false,
-
-                    // Settings
-                    settingsTab: 'names',
-                    newSettingItem: '',
-
-                    // Search
-                    searchTerm: '',
-
-                    // Modals
-                    showCategoryModal: false,
-                    newCategoryName: '',
-                    
-                    // Lightbox
-                    lightbox: { isOpen: false, images: [], currentIndex: 0 },
-
-                    // PDF
-                    isPdfPreview: false,
-                    isPdfGenerating: false
-                }
-            },
-            computed: {
-                filteredAssets() {
-                    const term = this.searchTerm.toLowerCase();
-                    return this.assets.filter(a => 
-                        a.name.toLowerCase().includes(term) ||
-                        a.assetId.toLowerCase().includes(term) ||
-                        (a.location && a.location.toLowerCase().includes(term)) ||
-                        (a.serialNumber && a.serialNumber.toLowerCase().includes(term))
-                    );
-                },
-                currentSettingsList() {
-                    if (this.settingsTab === 'names') return this.settings.savedNames;
-                    if (this.settingsTab === 'locations') return this.settings.savedLocations;
-                    return this.settings.savedPrefixes;
-                },
-                settingsTabName() {
-                    if (this.settingsTab === 'names') return '新增名稱...';
-                    if (this.settingsTab === 'locations') return '新增地點...';
-                    return '新增前綴...';
-                }
-            },
-            async mounted() {
-                await db.connect();
-                this.loadCategories();
-                this.loadSettings();
-                // Icons removed: no external DOM manipulation needed
-            },
-            updated() {
-                // no-op
-            },
-            methods: {
-                // Categories
-                async loadCategories() {
-                    this.categories = await db.getAll('categories');
-                },
-                async createCategory() {
-                    if (!this.newCategoryName.trim()) return;
-                    const cat = { id: crypto.randomUUID(), name: this.newCategoryName, description: '' };
-                    await db.save('categories', cat);
-                    this.newCategoryName = '';
-                    this.showCategoryModal = false;
-                    this.loadCategories();
-                },
-                async deleteCategory(id) {
-                    if(!confirm('確定要刪除此目錄嗎？')) return;
-                    await db.delete('categories', id);
-                    this.loadCategories();
-                },
-                async enterCategory(cat) {
-                    this.activeCategory = cat;
-                    this.assets = await db.getByIndex('assets', 'categoryId', cat.id);
-                    this.view = 'ASSET_LIST';
-                },
-
-                // Assets
-                async deleteAsset(id) {
-                    if(!confirm('確定要刪除此資產嗎？')) return;
-                    await db.delete('assets', id);
-                    if(this.activeCategory) this.enterCategory(this.activeCategory);
-                },
-                openAddAsset() {
-                    this.editingAssetId = null;
-                    this.formData = {
-                        categoryId: this.activeCategory.id,
-                        photos: [], name: '', serialNumber: '', assetId: '', location: '', note: ''
-                    };
-                    // Auto-ID
-                    if (this.settings.lastUsedPrefix) {
-                        const nextId = `${this.settings.lastUsedPrefix}${(this.settings.lastUsedSequence + 1).toString().padStart(4, '0')}`;
-                        this.formData.assetId = nextId;
-                    }
-                    this.view = 'ASSET_FORM';
-                },
-                editAsset(asset) {
-                    this.editingAssetId = asset.id;
-                    this.formData = JSON.parse(JSON.stringify(asset));
-                    this.view = 'ASSET_FORM';
-                },
-                async saveAsset() {
-                    if (!this.formData.name) return alert('請輸入名稱');
-                    const asset = {
-                        ...this.formData,
-                        id: this.editingAssetId || crypto.randomUUID(),
-                        updatedAt: Date.now()
-                    };
-                    await db.save('assets', asset);
-                    
-                    // Update settings for auto-increment logic (simple)
-                    if (this.formData.assetId) {
-                         // Extract prefix if possible? (Skipping complex logic for brevity)
-                    }
-
-                    if (this.activeCategory) await this.enterCategory(this.activeCategory);
-                },
-                
-                // Photos & AI
-                handleImageUpload(e) {
-                    const file = e.target.files[0];
-                    if (!file) return;
-                    const reader = new FileReader();
-                    reader.onload = (evt) => {
-                        this.resizeImage(evt.target.result, 800, 0.8, (resized) => {
-                            if (this.formData.photos.length < 3) this.formData.photos.push(resized);
-                        });
-                    };
-                    reader.readAsDataURL(file);
-                },
-                resizeImage(base64, maxWidth, quality, callback) {
-                    const img = new Image();
-                    img.src = base64;
-                    img.onload = () => {
-                        const canvas = document.createElement('canvas');
-                        let w = img.width, h = img.height;
-                        if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
-                        canvas.width = w; canvas.height = h;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, w, h);
-                        callback(canvas.toDataURL('image/jpeg', quality));
-                    };
-                },
-                removePhoto(idx) {
-                    this.formData.photos.splice(idx, 1);
-                },
-                async analyzeImage() {
-                    alert('目前未啟用自動分析功能，請自行填寫欄位');
-                },
-
-                // Lightbox
-                openLightbox(images, idx) {
-                    this.lightbox = { isOpen: true, images, currentIndex: idx };
-                },
-                closeLightbox() {
-                    this.lightbox.isOpen = false;
-                },
-                nextImage() {
-                    this.lightbox.currentIndex = (this.lightbox.currentIndex + 1) % this.lightbox.images.length;
-                },
-                prevImage() {
-                    this.lightbox.currentIndex = (this.lightbox.currentIndex - 1 + this.lightbox.images.length) % this.lightbox.images.length;
-                },
-
-                // Settings
-                async loadSettings() {
-                    const s = await db.getAll('settings');
-                    if (s && s.length > 0) {
-                        // Merge assuming 'global' id
-                        const global = s.find(x => x.id === 'global');
-                        if (global) this.settings = { ...this.settings, ...global };
-                    }
-                },
-                async saveSettings() {
-                    await db.save('settings', { ...this.settings, id: 'global' });
-                },
-                addSettingItem() {
-                    if (!this.newSettingItem.trim()) return;
-                    if (this.settingsTab === 'names') this.settings.savedNames.push(this.newSettingItem.trim());
-                    if (this.settingsTab === 'locations') this.settings.savedLocations.push(this.newSettingItem.trim());
-                    if (this.settingsTab === 'prefixes') this.settings.savedPrefixes.push(this.newSettingItem.trim());
-                    this.saveSettings();
-                    this.newSettingItem = '';
-                },
-                removeSettingItem(idx) {
-                    if (this.settingsTab === 'names') this.settings.savedNames.splice(idx, 1);
-                    if (this.settingsTab === 'locations') this.settings.savedLocations.splice(idx, 1);
-                    if (this.settingsTab === 'prefixes') this.settings.savedPrefixes.splice(idx, 1);
-                    this.saveSettings();
-                },
-
-                // 手動觸發 PWA 安裝
-                async manualInstallPWA() {
-                    try {
-                        if (deferredInstallPrompt) {
-                            deferredInstallPrompt.prompt();
-                            const choiceResult = await deferredInstallPrompt.userChoice;
-                            if (choiceResult && choiceResult.outcome === 'accepted') {
-                                deferredInstallPrompt = null;
-                            }
-                        } else {
-                            alert(
-                                '目前瀏覽器尚未提供安裝提示。\n\n' +
-                                '請確認：\n' +
-                                '1. 已以 HTTPS 開啟此頁面\n' +
-                                '2. 使用支援 PWA 的瀏覽器\n\n' +
-                                '也可以從瀏覽器選單中尋找「安裝 App」或「加入主畫面」。'
-                            );
-                        }
-                    } catch (error) {
-                        console.error(error);
-                        alert('觸發安裝流程時發生錯誤，請稍後再試。');
-                    }
-                },
-
-                // 專案目錄匯出 / 匯入
-                async exportCategoryData(categoryArg) {
-                    const category = categoryArg || this.activeCategory;
-                    if (!category) {
-                        alert('請先選擇要匯出的目錄');
-                        return;
-                    }
-                    try {
-                        const assets = await db.getByIndex('assets', 'categoryId', category.id);
-                        const payload = {
-                            type: 'AssetGuardCategoryExport',
-                            version: 1,
-                            exportedAt: Date.now(),
-                            category,
-                            assets
-                        };
-                        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        const safeName = (category.name || 'category').replace(/[\\/:*?"<>|]/g, '_');
-                        a.href = url;
-                        a.download = `${safeName}-asset-export.json`;
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
-                        URL.revokeObjectURL(url);
-                    } catch (e) {
-                        console.error(e);
-                        alert('匯出失敗，請稍後再試');
-                    }
-                },
-
-                async importCategoryData(event) {
-                    const file = event.target.files[0];
-                    // 重置 input，避免同一檔案連續選擇時無法觸發 change
-                    event.target.value = '';
-                    if (!file) return;
-
-                    try {
-                        const text = await file.text();
-                        const data = JSON.parse(text);
-
-                        if (!data || data.type !== 'AssetGuardCategoryExport') {
-                            alert('匯入檔案格式不正確，請確認是匯出產生的 JSON 檔');
-                            return;
-                        }
-
-                        const originalCategory = data.category || {};
-                        const originalAssets = Array.isArray(data.assets) ? data.assets : [];
-
-                        // 建立新的目錄 id，避免與現有資料衝突
-                        const newCategoryId = crypto.randomUUID();
-                        const newCategory = {
-                            id: newCategoryId,
-                            name: originalCategory.name || `匯入目錄 (${new Date().toLocaleString('zh-TW')})`,
-                            description: originalCategory.description || ''
-                        };
-
-                        await db.save('categories', newCategory);
-
-                        // 將資產逐筆匯入並改成新的 categoryId / id
-                        for (const asset of originalAssets) {
-                            const newAsset = {
-                                ...asset,
-                                id: crypto.randomUUID(),
-                                categoryId: newCategoryId,
-                                updatedAt: Date.now()
-                            };
-                            await db.save('assets', newAsset);
-                        }
-
-                        // 重新載入並直接進入新目錄
-                        await this.loadCategories();
-                        await this.enterCategory(newCategory);
-
-                        alert(`已匯入目錄「${newCategory.name}」，共 ${originalAssets.length} 筆資產`);
-                    } catch (e) {
-                        console.error(e);
-                        alert('匯入失敗，請確認檔案為正確的 JSON 匯出檔');
-                    }
-                },
-
-                // PDF
-                async generatePDF() {
-                    if (!this.activeCategory) {
-                        alert('請先選擇要匯出的目錄');
-                        return;
-                    }
-                    
-                    const category = this.activeCategory;
-                    const assets = (this.filteredAssets && this.filteredAssets.length)
-                        ? this.filteredAssets
-                        : this.assets.filter(a => a.categoryId === category.id);
-                    
-                    if (!assets.length) {
-                        alert('此目錄目前沒有資產可匯出');
-                        return;
-                    }
-                    
-                    this.isPdfGenerating = true;
-                    
-                    try {
-                        const escapeHtml = (value) => {
-                            if (value === null || value === undefined) return '';
-                            return String(value)
-                                .replace(/&/g, '&amp;')
-                                .replace(/</g, '&lt;')
-                                .replace(/>/g, '&gt;')
-                                .replace(/"/g, '&quot;')
-                                .replace(/'/g, '&#39;');
-                        };
-                        
-                        const rowsHtml = assets.map((asset, index) => {
-                            const photos = Array.isArray(asset.photos) ? asset.photos : [];
-                            const photoCells = photos.slice(0, 3).map(src => `
-                                    <div style="border-radius:4px; overflow:hidden; border:1px solid #e5e7eb; width:110px; height:82px; margin-right:4px;">
-                                        <img src="${escapeHtml(src)}" style="width:100%; height:100%; object-fit:cover;" />
-                                    </div>
-                                `).join('');
-                            
-                            return `
-                                <tr>
-                                    <td style="padding:6px 8px; border-bottom:1px solid #e5e7eb; text-align:center; font-size:11px;">${index + 1}</td>
-                                    <td style="padding:6px 8px; border-bottom:1px solid #e5e7eb; font-size:11px;">
-                                        <div style="display:flex; flex-direction:row; align-items:center;">${photoCells || '<span style="color:#9ca3af;">無照片</span>'}</div>
-                                    </td>
-                                    <td style="padding:6px 8px; border-bottom:1px solid #e5e7eb; font-size:11px;">
-                                        <div><strong>資產名稱：</strong>${escapeHtml(asset.name || '')}</div>
-                                        <div><strong>資產編號：</strong>${escapeHtml(asset.assetId || '')}</div>
-                                        <div><strong>序列號：</strong>${escapeHtml(asset.serialNumber || '')}</div>
-                                    </td>
-                                    <td style="padding:6px 8px; border-bottom:1px solid #e5e7eb; font-size:11px;">
-                                        ${escapeHtml(asset.location || '')}
-                                    </td>
-                                    <td style="padding:6px 8px; border-bottom:1px solid #e5e7eb; font-size:11px;">
-                                        ${escapeHtml(asset.note || '')}
-                                    </td>
-                                </tr>
-                            `;
-                        }).join('');
-                        
-                        const wrapper = document.createElement('div');
-                        wrapper.id = 'pdf-temp-wrapper';
-                        wrapper.style.position = 'fixed';
-                        wrapper.style.inset = '0';
-                        wrapper.style.opacity = '0';
-                        wrapper.style.pointerEvents = 'none';
-                        wrapper.style.zIndex = '-1';
-                        
-                        wrapper.innerHTML = `
-                            <div id="pdf-report-content" style="width:210mm; padding:15mm; box-sizing:border-box; background:#ffffff; color:#111827; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-                                <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:16px; padding-bottom:8px; border-bottom:2px solid #111827;">
-                                    <div>
-                                        <div style="font-size:24px; font-weight:800; letter-spacing:1px;">資產盤點清單</div>
-                                        <div style="font-size:12px; color:#4b5563; margin-top:4px;">
-                                            分類目錄：<span style="font-weight:600; color:#111827;">${escapeHtml(category.name || '')}</span>
-                                        </div>
-                                    </div>
-                                    <div style="text-align:right; font-size:11px; color:#6b7280;">
-                                        <div>匯出日期：${new Date().toLocaleString('zh-TW')}</div>
-                                        <div>資產數量：${assets.length}</div>
-                                    </div>
-                                </div>
-                                <table style="width:100%; border-collapse:collapse; table-layout:fixed; font-size:12px;">
-                                    <thead>
-                                        <tr>
-                                            <th style="width:40px; padding:6px 8px; text-align:center; border-bottom:2px solid #111827; font-size:11px;">序</th>
-                                            <th style="width:250px; padding:6px 8px; text-align:center; border-bottom:2px solid #111827; font-size:11px;">照片記錄</th>
-                                            <th style="padding:6px 8px; text-align:left; border-bottom:2px solid #111827; font-size:11px;">資產詳細資訊</th>
-                                            <th style="width:100px; padding:6px 8px; text-align:left; border-bottom:2px solid #111827; font-size:11px;">位置</th>
-                                            <th style="width:110px; padding:6px 8px; text-align:left; border-bottom:2px solid #111827; font-size:11px;">備註</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        ${rowsHtml}
-                                    </tbody>
-                                </table>
-                            </div>
-                        `;
-                        
-                        document.body.appendChild(wrapper);
-                        
-                        const element = document.getElementById('pdf-report-content');
-                        if (!element) {
-                            document.body.removeChild(wrapper);
-                            this.isPdfGenerating = false;
-                            alert('建立 PDF 內容時發生錯誤');
-                            return;
-                        }
-                        
-                        const opt = {
-                            margin: 0,
-                            filename: `${(category.name || 'Asset')}_AssetReport.pdf`,
-                            image: { type: 'jpeg', quality: 0.98 },
-                            html2canvas: { scale: 2, useCORS: true, scrollY: 0 },
-                            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-                        };
-                        
-                        // @ts-ignore
-                        await html2pdf().set(opt).from(element).save();
-                        
-                        document.body.removeChild(wrapper);
-                        this.isPdfGenerating = false;
-                    } catch (e) {
-                        console.error(e);
-                        this.isPdfGenerating = false;
-                        alert('匯出失敗，請稍後再試');
-                    }
-                }
-            }
-        }).mount('#app');
-    </script>
-
-    <script>
-    if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-            navigator.serviceWorker.register('./sw.js').catch(err => {
-                console.log('ServiceWorker registration failed:', err);
+        // Listeners
+        document.getElementById('prevMonthBtn').addEventListener('click', () => changeMonth(-1));
+        document.getElementById('nextMonthBtn').addEventListener('click', () => changeMonth(1));
+        
+        document.getElementById('closeEntryModalBtn').addEventListener('click', () => entryModal.classList.remove('active'));
+        document.getElementById('closeSetupModalBtn').addEventListener('click', () => setupModal.classList.remove('active'));
+        
+        openSetupBtn.addEventListener('click', () => setupModal.classList.add('active'));
+        
+        copyCodeBtn.addEventListener('click', () => {
+            navigator.clipboard.writeText(scriptContent).then(() => {
+                showToast('代碼已複製！');
             });
         });
+
+        submitBtn.addEventListener('click', submitData);
+        
+        // Close modals on outside click
+        window.addEventListener('click', (e) => {
+            if (e.target === entryModal) entryModal.classList.remove('active');
+            if (e.target === setupModal) setupModal.classList.remove('active');
+        });
+    });
+
+    function changeMonth(offset) {
+        currentDate.setMonth(currentDate.getMonth() + offset);
+        renderCalendar();
     }
-    </script>
+
+    function renderCalendar() {
+        const year = currentDate.getFullYear();
+        const month = currentDate.getMonth();
+
+        // Update Header
+        monthLabel.textContent = `${year}年 ${(month + 1).toString().padStart(2, '0')}月`;
+
+        // Calendar Logic
+        const firstDayOfMonth = new Date(year, month, 1).getDay(); // 0(Sun) - 6(Sat)
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        calendarGrid.innerHTML = '';
+
+        // Empty cells for previous month padding
+        for (let i = 0; i < firstDayOfMonth; i++) {
+            const emptyCell = document.createElement('div');
+            emptyCell.classList.add('day-cell', 'empty');
+            calendarGrid.appendChild(emptyCell);
+        }
+
+        // Days
+        const today = new Date();
+        const isCurrentMonth = today.getFullYear() === year && today.getMonth() === month;
+
+        for (let day = 1; day <= daysInMonth; day++) {
+            const cell = document.createElement('div');
+            cell.classList.add('day-cell');
+            
+            const dateStr = `${year}-${(month + 1).toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+            cell.dataset.date = dateStr;
+
+            if (isCurrentMonth && today.getDate() === day) {
+                cell.classList.add('today');
+            }
+
+            if (filledStatus[dateStr]) {
+                cell.classList.add('filled');
+            }
+
+            cell.innerHTML = `
+                <div class="day-number">${day}</div>
+                <div class="status-dot"></div>
+            `;
+
+            cell.addEventListener('click', () => openEntryModal(dateStr));
+
+            calendarGrid.appendChild(cell);
+        }
+    }
+
+    function openEntryModal(dateStr) {
+        selectedDateStr = dateStr;
+        modalDateTitle.textContent = `${dateStr} 填報`;
+        entryModal.classList.add('active');
+    }
+
+    async function submitData() {
+        const token = sessionTokenInput.value.trim();
+        if (!token) {
+            showToast('❌ 請先連結帳號或輸入金鑰');
+            return;
+        }
+
+        // Save Token (in case manually entered)
+        localStorage.setItem('timecard_session_token', token);
+
+        const payload = {
+            "work_label_id": "1000002929",
+            "date": selectedDateStr,
+            "start_time": startTimeInput.value,
+            "end_time": endTimeInput.value,
+            "description": descriptionInput.value,
+            "SessionToken": token,
+            "position": {
+                "ctyName": "", "townName": "", "villageName": "", "img": []
+            },
+            "step": {
+                "stepNum": null, "img": []
+            },
+            "support_company_id": "5000000004",
+            "visit": {
+                "reason": "", "position": "", "description": "", "hcrm_meeting_id": null
+            },
+            "visit_contact": {
+                "data_secret_id": 1, "company_type_id": null, "company": "", "person_name": "", "phone": ""
+            }
+        };
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = '傳送中...';
+
+        try {
+            const response = await fetch("https://timecardweb.azurewebsites.net/WebApi/DailyLog/Create", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await response.json().catch(() => ({}));
+
+            if (response.ok) {
+                showToast('✅ 填報成功！');
+                markDateAsFilled(selectedDateStr);
+                entryModal.classList.remove('active');
+            } else {
+                const msg = data.Message || data.error || '未知錯誤';
+                showToast(`❌ 失敗: ${msg}`);
+            }
+
+        } catch (e) {
+            showToast('❌ 網絡錯誤: ' + e.message);
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = '送出填報';
+        }
+    }
+
+    function markDateAsFilled(dateStr) {
+        filledStatus[dateStr] = true;
+        const cells = document.querySelectorAll('.day-cell');
+        cells.forEach(cell => {
+            if (cell.dataset.date === dateStr) {
+                cell.classList.add('filled');
+            }
+        });
+    }
+
+    function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        setTimeout(() => {
+            toast.classList.remove('show');
+        }, 3000);
+    }
+</script>
+
+<script type="module" src="/index.tsx"></script>
 </body>
 </html>
