@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>工時填報月曆</title>
+    <title>工時填報月曆 (Easy Link)</title>
     <style>
         :root {
             --primary-color: #0078d4;
@@ -48,12 +48,20 @@
             box-shadow: 0 2px 8px rgba(0,0,0,0.08);
             flex-wrap: wrap;
             gap: 10px;
+            position: relative;
+            z-index: 10;
         }
 
         .header-left {
             display: flex;
             align-items: center;
             gap: 15px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
 
         h2 {
@@ -95,6 +103,43 @@
             background-color: #eff6fc;
         }
 
+        .user-greeting {
+            font-weight: 600;
+            color: var(--text-color);
+            font-size: 0.95rem;
+        }
+
+        .logout-btn {
+            font-size: 0.9rem;
+            color: var(--danger-color);
+            border-color: #f3f2f1;
+            padding: 6px 12px;
+        }
+
+        .logout-btn:hover {
+            background-color: #fde7e9;
+            border-color: #fde7e9;
+        }
+        
+        #debugBtn {
+            background: var(--card-bg);
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+            opacity: 0.3;
+            font-size: 1.2rem;
+            padding: 4px 8px;
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            transition: opacity 0.2s;
+        }
+        
+        #debugBtn:hover {
+            opacity: 1;
+        }
+
         /* Calendar Grid */
         .calendar-container {
             background: var(--card-bg);
@@ -123,7 +168,7 @@
             background-color: #fff;
             border: 1px solid var(--border-color);
             border-radius: 6px;
-            min-height: 80px; /* Desktop height */
+            min-height: 80px;
             padding: 8px;
             cursor: pointer;
             position: relative;
@@ -156,12 +201,11 @@
             font-weight: 600;
         }
 
-        /* Status Dot */
         .status-dot {
             width: 8px;
             height: 8px;
             border-radius: 50%;
-            background-color: #e1dfdd; /* Default inactive */
+            background-color: #e1dfdd;
             align-self: flex-end;
         }
 
@@ -245,13 +289,32 @@
 
         input[type="text"],
         input[type="time"],
-        textarea {
+        textarea,
+        select {
             width: 100%;
             padding: 10px;
             border: 1px solid #8a8886;
             border-radius: 4px;
             box-sizing: border-box;
             font-size: 1rem;
+            background-color: #fff;
+        }
+
+        /* Cascading Select Styles */
+        .select-group {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #e1dfdd;
+            margin-bottom: 15px;
+        }
+        
+        .select-group select {
+            margin-bottom: 8px;
+        }
+        
+        .select-group select:last-child {
+            margin-bottom: 0;
         }
 
         textarea {
@@ -279,6 +342,24 @@
         .btn-primary:disabled {
             background-color: #c8c6c4;
             cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background-color: #fff;
+            color: var(--primary-color);
+            border: 1px solid var(--primary-color);
+            width: auto;
+            display: inline-block;
+            text-align: center;
+            text-decoration: none;
+            line-height: 1.2;
+            padding: 10px 15px;
+            border-radius: 4px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-secondary:hover {
+            background-color: #eff6fc;
         }
 
         /* Setup Modal Specifics */
@@ -334,7 +415,6 @@
             opacity: 1;
         }
 
-        /* Mobile Adjustments */
         @media (max-width: 480px) {
             .day-cell {
                 min-height: 60px;
@@ -354,14 +434,22 @@
                 justify-content: space-between;
                 margin-bottom: 10px;
             }
+            .header-right {
+                justify-content: space-between;
+                width: 100%;
+            }
             .connect-btn {
                 justify-content: center;
+                width: 100%;
             }
         }
     </style>
 <link rel="stylesheet" href="/index.css">
 </head>
 <body>
+
+<!-- Global Debug Button -->
+<button id="debugBtn" title="測試模式 (快捷鍵: Ctrl+Alt+T)">⌨️</button>
 
 <div class="app-container">
     <header>
@@ -370,9 +458,20 @@
             <h2 id="currentMonthLabel">2026年 01月</h2>
             <button class="nav-btn" id="nextMonthBtn">&gt;</button>
         </div>
-        <button class="connect-btn" id="openSetupBtn">
-            <span>🔗 連結公司帳號</span>
-        </button>
+        
+        <div class="header-right">
+            <!-- 未登入狀態 -->
+            <button class="connect-btn" id="openSetupBtn" style="display:none;">
+                <span>🔗 連結公司帳號</span>
+            </button>
+
+            <!-- 已登入狀態 -->
+            <div id="userSection" style="display:none; align-items: center; gap: 10px; width: 100%; justify-content: flex-end;">
+                <span class="user-greeting" id="userGreeting">Hi, 同事</span>
+                <!-- Updated Logout Button with explicit onclick for reliability -->
+                <button class="nav-btn logout-btn" id="logoutBtn" onclick="window.appLogout()">登出</button>
+            </div>
+        </div>
     </header>
 
     <div class="calendar-container">
@@ -393,26 +492,47 @@
             <button class="close-btn" id="closeEntryModalBtn">&times;</button>
         </div>
         
-        <div class="form-group">
-            <label for="sessionToken">權限金鑰 (Permission Key)</label>
-            <input type="text" id="sessionToken" placeholder="請先點擊「連結公司帳號」或手動輸入">
-            <small style="color: #666; font-size: 0.8rem;">(系統將自動帶入並加密儲存)</small>
-        </div>
+        <!-- Hidden Token Field -->
+        <input type="hidden" id="sessionToken">
 
         <div style="display: flex; gap: 10px;">
             <div class="form-group" style="flex: 1;">
-                <label>開始</label>
-                <input type="time" id="startTime" value="10:30">
+                <label>開始時間</label>
+                <input type="time" id="startTime" value="08:30">
             </div>
             <div class="form-group" style="flex: 1;">
-                <label>結束</label>
-                <input type="time" id="endTime" value="11:00">
+                <label>結束時間</label>
+                <input type="time" id="endTime" value="09:00">
             </div>
+        </div>
+
+        <!-- 3-Level Cascading Dropdown -->
+        <div class="form-group">
+            <label>工作項目 (請依序選擇)</label>
+            <div class="select-group">
+                <select id="workL1">
+                    <option value="">請選擇大分類...</option>
+                </select>
+                <select id="workL2" disabled>
+                    <option value="">請選擇中分類...</option>
+                </select>
+                <select id="workL3" disabled>
+                    <option value="">請選擇工作事項...</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Support Company -->
+        <div class="form-group">
+            <label>支援公司</label>
+            <select id="supportCompanySelect">
+                <option value="">載入中...</option>
+            </select>
         </div>
 
         <div class="form-group">
             <label>摘要說明</label>
-            <textarea id="description">使用AI嘗試網頁轉換</textarea>
+            <textarea id="description"></textarea>
         </div>
 
         <button class="btn-primary" id="submitBtn">送出填報</button>
@@ -427,28 +547,39 @@
             <button class="close-btn" id="closeSetupModalBtn">&times;</button>
         </div>
         
-        <p style="font-size: 0.95rem; color: #555; margin-top: 0;">
-            為了讓 App 能幫您填寫工時，請依照下方步驟授權存取。
+        <p style="font-size: 0.9rem; color: #555; margin-top: 0;">
+            請依步驟進行授權，取得金鑰後填入下方欄位。
         </p>
 
         <div class="step-block">
-            <span class="step-title">步驟 1：複製授權代碼</span>
-            <div class="code-box" id="magicCodeDisplay">
-                載入中...
-            </div>
-            <button class="copy-btn" id="copyCodeBtn">複製代碼</button>
+            <span class="step-title">步驟 1：複製程式碼</span>
+            <div class="code-box" id="magicCodeDisplay" style="display:none;"></div>
+            <button class="btn-primary" id="copyAndOpenBtn">
+                1. 點此複製程式碼 📋
+            </button>
         </div>
 
         <div class="step-block">
-            <span class="step-title">步驟 2：執行授權</span>
-            <p style="font-size: 0.9rem; margin: 5px 0;">
-                1. 點擊下方按鈕前往公司登入頁。<br>
-                2. 在網址列貼上剛剛複製的代碼 (若瀏覽器安全性阻擋，請開啟 F12 Console 貼上並執行)。<br>
-                3. 系統將自動跳轉回此頁面並完成連結。
-            </p>
-            <a href="https://timecardweb.azurewebsites.net/home/index" target="_blank" class="btn-primary" style="display: block; text-align: center; text-decoration: none; line-height: 1.2;">
-                前往公司登入頁
+            <span class="step-title">步驟 2：執行並複製金鑰</span>
+            <div style="font-size: 0.9rem; margin: 5px 0; line-height: 1.5;">
+                前往公司登入頁，在<b>網址列</b>貼上程式碼。<br>
+                <span style="color:var(--danger-color); font-weight:bold; background:#fff0f0; padding:2px 4px; display:inline-block;">⚠️ 注意：貼上後，請手動在最前面補上 "javascript:"</span><br>
+                (因為瀏覽器安全機制會自動移除它)
+            </div>
+            <a href="https://timecardweb.azurewebsites.net/home/index" target="_blank" class="btn-secondary" style="width:100%; margin-top:5px; box-sizing:border-box;">
+                2. 前往公司登入頁 ↗
             </a>
+        </div>
+        
+        <div class="step-block" style="background-color: #eff6fc; border-left-color: var(--secondary-color);">
+            <span class="step-title" style="color: var(--secondary-color);">步驟 3：填入金鑰</span>
+            <div style="font-size: 0.85rem; color:#666; margin-bottom:5px;">
+                執行後會顯示一串金鑰，複製後貼在下方並送出：
+            </div>
+            <input type="text" id="manualTokenInput" placeholder="請在此貼上 SessionToken">
+            <button class="btn-primary" id="manualSaveBtn" style="margin-top:10px;">
+                3. 驗證登入
+            </button>
         </div>
     </div>
 </div>
@@ -456,16 +587,32 @@
 <div class="toast" id="toast">訊息提示</div>
 
 <script>
+    // --- Data Embedding (Unchanged) ---
+    const RAW_SUPPORT_JSON = { "sc_num": 36, "sc_dp": [ { "sc_id": "5000000001", "sc_name": "東森國際股份有限公司" }, { "sc_id": "5000000002", "sc_name": "東森投資股份有限公司" }, { "sc_id": "5000000003", "sc_name": "東森國際租賃股份有限公司" }, { "sc_id": "5000000004", "sc_name": "東森得易購股份有限公司" }, { "sc_id": "5000000005", "sc_name": "東森新零售百貨股份有限公司" }, { "sc_id": "5000000006", "sc_name": "東森蝶蒙股份有限公司" }, { "sc_id": "5000000007", "sc_name": "東森新媒體控股股份有限公司" }, { "sc_id": "5000000008", "sc_name": "東森星光雲股份有限公司" }, { "sc_id": "5000000009", "sc_name": "東森寵物雲股份有限公司" }, { "sc_id": "5000000010", "sc_name": "奧斯卡寵物股份有限公司" }, { "sc_id": "5000000011", "sc_name": "寵物王國股份有限公司" }, { "sc_id": "5000000012", "sc_name": "廣興股份有限公司" }, { "sc_id": "5000000013", "sc_name": "自然美生物科技股份有限公司" }, { "sc_id": "5000000014", "sc_name": "瑞昇醫學美容科技企業股份有限公司" }, { "sc_id": "5000000015", "sc_name": "東森房屋" }, { "sc_id": "5000000016", "sc_name": "東森信息科技" }, { "sc_id": "5000000017", "sc_name": "東森人身保代" }, { "sc_id": "5000000018", "sc_name": "東森財產保代" }, { "sc_id": "5000000019", "sc_name": "東森全球事業" }, { "sc_id": "5000000020", "sc_name": "分眾傳媒股份有限公司" }, { "sc_id": "5000000021", "sc_name": "禾力科技股份有限公司" }, { "sc_id": "5000000022", "sc_name": "熊媽媽電商股份有限公司" }, { "sc_id": "5000000023", "sc_name": "遠富國際" }, { "sc_id": "5000000024", "sc_name": "東森海洋溫泉酒店股份有限公司" }, { "sc_id": "5000000025", "sc_name": "歡樂旅行社" }, { "sc_id": "5000000026", "sc_name": "鼎豐傳播" }, { "sc_id": "5000000049", "sc_name": "東森集團任務" }, { "sc_id": "5000000050", "sc_name": "草莓網" }, { "sc_id": "5000000052", "sc_name": "RegalClubSPA" }, { "sc_id": "5000000053", "sc_name": "上海自然美生物科技有限公司" }, { "sc_id": "5000000054", "sc_name": "慈愛生物科技股份有限公司" }, { "sc_id": "5000000055", "sc_name": "天蔥國際股份有限公司" }, { "sc_id": "5000000057", "sc_name": "東森健康生技股份有限公司" }, { "sc_id": "5000000058", "sc_name": "東林資產股份有限公司" }, { "sc_id": "5000000059", "sc_name": "民調雲股份有限公司" }, { "sc_id": "5000000060", "sc_name": "科美研生技股份有限公司" } ], "rtnCode": "000000", "rtnMsg": "success" };
+    // (Project data omitted for brevity, assuming existing data structure)
+    const RAW_PROJECT_JSON = {"data":[{"label":"AI學習應用","value":"5000000056","children":[{"label":"AI其他學習應用","value":"6000000259","children":[{"label":"AI其他應用","value":"1000002632","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"AI學習研究","value":"1000002929","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0}]},{"label":"AI媒體創作技術應用","value":"6000000240","children":[{"label":"AI其他媒體技術應用","value":"1000002430","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"AI音樂創作, 如. Suno","value":"1000002635","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"AI圖片創作, 如.Midjourney","value":"1000002633","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"AI影像創作, 如.剪映","value":"1000002634","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0}]},{"label":"AI程式開發","value":"6000000258","children":[{"label":"AI其他程式開發工具","value":"1000002641","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"GitHub Copilot","value":"1000002640","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0}]},{"label":"AI語言模型","value":"6000000241","children":[{"label":"AI其他語言模型","value":"1000002639","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"ChatGPT","value":"1000002636","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"Copilot","value":"1000002431","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"DeepSeek","value":"1000002930","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"Gemini","value":"1000003476","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"Kimi","value":"1000002638","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"文心一言","value":"1000002637","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"會議記錄重點產出","value":"1000003416","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0}]}]},{"label":"自然美生物科技股份有限公司","value":"5000000013","children":[{"label":"人資部","value":"6000000277","children":[{"label":"例行工作","value":"1000002947","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"其他","value":"1000003081","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"專案項目","value":"1000002975","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"會議","value":"1000003028","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"跨公司支援","value":"1000003002","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"跨部門溝通","value":"1000003054","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0}]},{"label":"工廠","value":"6000000279","children":[{"label":"例行工作","value":"1000002912","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"其他","value":"1000002917","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"專案項目","value":"1000002913","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"會議","value":"1000002915","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"跨公司支援","value":"1000002914","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0},{"label":"跨部門溝通","value":"1000002916","is_show_item":0,"is_show_step":0,"is_show_visit":0,"question_id":0}]}]}]};
+
     // State
     let currentDate = new Date();
     let selectedDateStr = "";
     const filledStatus = {}; 
+    
+    // Data Storage
+    let RAW_PROJECT_DATA = [];
+    let RAW_SUPPORT_DATA = [];
 
     // DOM Elements
     const calendarGrid = document.getElementById('calendarGrid');
     const monthLabel = document.getElementById('currentMonthLabel');
     
-    // Entry Modal
+    // Header Elements
+    const openSetupBtn = document.getElementById('openSetupBtn');
+    const userSection = document.getElementById('userSection');
+    const userGreeting = document.getElementById('userGreeting');
+    // const logoutBtn = document.getElementById('logoutBtn'); // Accessed via onclick
+    const debugBtn = document.getElementById('debugBtn');
+
+    // Modals
     const entryModal = document.getElementById('entryModal');
     const modalDateTitle = document.getElementById('modalDateTitle');
     const sessionTokenInput = document.getElementById('sessionToken');
@@ -474,56 +621,29 @@
     const descriptionInput = document.getElementById('description');
     const submitBtn = document.getElementById('submitBtn');
 
-    // Setup Modal
+    // Cascading Select Elements
+    const workL1 = document.getElementById('workL1');
+    const workL2 = document.getElementById('workL2');
+    const workL3 = document.getElementById('workL3');
+    const supportCompanySelect = document.getElementById('supportCompanySelect');
+
     const setupModal = document.getElementById('setupModal');
-    const openSetupBtn = document.getElementById('openSetupBtn');
     const magicCodeDisplay = document.getElementById('magicCodeDisplay');
-    const copyCodeBtn = document.getElementById('copyCodeBtn');
+    const copyAndOpenBtn = document.getElementById('copyAndOpenBtn');
+    const manualTokenInput = document.getElementById('manualTokenInput');
+    const manualSaveBtn = document.getElementById('manualSaveBtn');
 
     const toast = document.getElementById('toast');
 
     // Init
     window.addEventListener('DOMContentLoaded', () => {
-        // 1. Auto-Fill Logic: Check URL for token
-        const urlParams = new URLSearchParams(window.location.search);
-        const incomingToken = urlParams.get('token');
-        
-        if (incomingToken) {
-            localStorage.setItem('timecard_session_token', incomingToken);
-            showToast('✅ 帳號連結成功！已儲存金鑰');
-            // Clean URL
-            const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
-            window.history.replaceState({path: newUrl}, '', newUrl);
-        }
-
-        // 2. Load Token
-        const storedToken = localStorage.getItem('timecard_session_token');
-        if (storedToken) {
-            sessionTokenInput.value = storedToken;
-            openSetupBtn.innerHTML = "<span>✅ 已連結帳號</span>";
-            openSetupBtn.style.color = "var(--success-color)";
-            openSetupBtn.style.borderColor = "var(--success-color)";
-        }
-
-        // 3. Render Calendar
+        handleUrlParams();
+        checkLoginState();
         renderCalendar();
+        generateMagicCode();
         
-        // 4. Generate Magic Code
-        const currentUrl = window.location.href.split('?')[0]; // Avoid recursive params
-        // 這段 Script 會在公司網站執行，嘗試從 SessionStorage 抓取 Token
-        // 如果失敗，則嘗試 LocalStorage，再失敗則 Alert
-        // 根據截圖，Payload 裡有 SessionToken，通常存在 Storage 中
-        const scriptContent = `
-javascript:(function(){
-    var t = sessionStorage.getItem('SessionToken') || localStorage.getItem('SessionToken');
-    if(!t){
-        alert('❌ 找不到金鑰，請確認您已登入公司系統。');
-        return;
-    }
-    window.location.href = '${currentUrl}?token=' + encodeURIComponent(t);
-})();
-        `.trim();
-        magicCodeDisplay.textContent = scriptContent;
+        // Initialize Data Directly
+        initAppData();
 
         // Listeners
         document.getElementById('prevMonthBtn').addEventListener('click', () => changeMonth(-1));
@@ -534,20 +654,230 @@ javascript:(function(){
         
         openSetupBtn.addEventListener('click', () => setupModal.classList.add('active'));
         
-        copyCodeBtn.addEventListener('click', () => {
-            navigator.clipboard.writeText(scriptContent).then(() => {
-                showToast('代碼已複製！');
+        // Listen for message from the "Magic Code" in the popup window
+        window.addEventListener("message", receiveMessage, false);
+        
+        // Smart Button: Copy Code Only
+        copyAndOpenBtn.addEventListener('click', () => {
+            const code = magicCodeDisplay.textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                showToast('已複製！請前往公司網頁網址列貼上 (記得補上 j)');
+            }).catch(err => {
+                prompt('請手動複製代碼:', code);
             });
         });
 
+        // Manual Save Listener
+        manualSaveBtn.addEventListener('click', () => {
+            const token = manualTokenInput.value.trim();
+            if(!token) {
+                alert('請輸入 Token');
+                return;
+            }
+            saveTokenAndLogin(token, '使用者');
+        });
+
+        // Debug Function
+        function triggerDebugDialog() {
+            const t = prompt('🛠️ [測試模式] 手動輸入 Token:');
+            if (t) {
+                saveTokenAndLogin(t, '測試員');
+            }
+        }
+
+        // Click Listener
+        debugBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            triggerDebugDialog();
+        });
+
+        // Keyboard Shortcut: Ctrl + Alt + T
+        window.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.altKey && (e.key.toLowerCase() === 't')) {
+                e.preventDefault(); 
+                triggerDebugDialog();
+            }
+        });
+
+        // Dropdown Logic Listeners
+        workL1.addEventListener('change', handleL1Change);
+        workL2.addEventListener('change', handleL2Change);
+
         submitBtn.addEventListener('click', submitData);
         
-        // Close modals on outside click
         window.addEventListener('click', (e) => {
             if (e.target === entryModal) entryModal.classList.remove('active');
             if (e.target === setupModal) setupModal.classList.remove('active');
         });
     });
+
+    function saveTokenAndLogin(token, name) {
+        localStorage.setItem('timecard_session_token', token);
+        localStorage.setItem('timecard_username', name || '同事');
+        showToast('✅ 登入成功！');
+        setupModal.classList.remove('active');
+        // Force refresh to update UI state completely
+        setTimeout(() => location.reload(), 500);
+    }
+    
+    // --- Message Receiver (Auto Login) ---
+    function receiveMessage(event) {
+        if (event.data && event.data.type === 'TIMECARD_LOGIN' && event.data.token) {
+            saveTokenAndLogin(event.data.token, event.data.name);
+        }
+    }
+
+    // --- Global Logout Function ---
+    window.appLogout = function() {
+        if(confirm('確定要登出並清除所有資料嗎？')) {
+            localStorage.clear();
+            window.location.reload();
+        }
+    }
+
+    // --- Data Initialization ---
+    function initAppData() {
+        try {
+            // Assign embedded data
+            RAW_SUPPORT_DATA = RAW_SUPPORT_JSON.sc_dp || [];
+            RAW_PROJECT_DATA = RAW_PROJECT_JSON.data || [];
+
+            // Populate UI
+            initSupportSelect();
+            initWorkSelectL1();
+
+        } catch (error) {
+            console.error("Init Error:", error);
+            alert("初始化失敗：資料格式錯誤。");
+        }
+    }
+
+    // --- Cascading Dropdown Logic ---
+
+    function initSupportSelect() {
+        supportCompanySelect.innerHTML = '';
+        const defaultId = "5000000004"; // Default EHS
+
+        RAW_SUPPORT_DATA.forEach(comp => {
+            const opt = document.createElement('option');
+            opt.value = comp.sc_id;
+            opt.textContent = comp.sc_name;
+            if (comp.sc_id === defaultId) {
+                opt.selected = true;
+            }
+            supportCompanySelect.appendChild(opt);
+        });
+    }
+
+    function initWorkSelectL1() {
+        workL1.innerHTML = '<option value="">請選擇大分類...</option>';
+        workL2.innerHTML = '<option value="">請先選擇大分類</option>';
+        workL2.disabled = true;
+        workL3.innerHTML = '<option value="">請先選擇中分類</option>';
+        workL3.disabled = true;
+
+        RAW_PROJECT_DATA.forEach((item, index) => {
+            const opt = document.createElement('option');
+            opt.value = index; // Store Array Index for fast access
+            opt.textContent = item.label;
+            workL1.appendChild(opt);
+        });
+    }
+
+    function handleL1Change() {
+        const index = workL1.value;
+        
+        // Reset L2 & L3
+        workL2.innerHTML = '<option value="">請選擇中分類...</option>';
+        workL3.innerHTML = '<option value="">請先選擇中分類</option>';
+        workL3.disabled = true;
+
+        if (index === "") {
+            workL2.disabled = true;
+            return;
+        }
+
+        // Populate L2
+        const l1Data = RAW_PROJECT_DATA[parseInt(index)];
+        if (l1Data && l1Data.children) {
+            l1Data.children.forEach((item, idx) => {
+                const opt = document.createElement('option');
+                opt.value = idx; // Store Array Index
+                opt.textContent = item.label;
+                workL2.appendChild(opt);
+            });
+            workL2.disabled = false;
+        } else {
+            // No children
+            workL2.innerHTML = '<option value="">無子分類</option>';
+            workL2.disabled = true;
+        }
+    }
+
+    function handleL2Change() {
+        const l1Index = workL1.value;
+        const l2Index = workL2.value;
+
+        // Reset L3
+        workL3.innerHTML = '<option value="">請選擇工作事項...</option>';
+
+        if (l1Index === "" || l2Index === "") {
+            workL3.disabled = true;
+            return;
+        }
+
+        // Populate L3
+        const l2Data = RAW_PROJECT_DATA[parseInt(l1Index)].children[parseInt(l2Index)];
+        if (l2Data && l2Data.children) {
+            l2Data.children.forEach(item => {
+                const opt = document.createElement('option');
+                // IMPORTANT: For the leaf node, we need the REAL VALUE (ID)
+                opt.value = item.value; 
+                opt.textContent = item.label;
+                workL3.appendChild(opt);
+            });
+            workL3.disabled = false;
+        } else {
+            workL3.innerHTML = '<option value="">無工作項目</option>';
+            workL3.disabled = true;
+        }
+    }
+
+    // --- Core Logic ---
+
+    function handleUrlParams() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const incomingToken = urlParams.get('token');
+        const incomingName = urlParams.get('name'); // Handle Name
+        
+        if (incomingToken) {
+            saveTokenAndLogin(incomingToken, incomingName);
+            // Clean URL
+            const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+            window.history.replaceState({path: newUrl}, '', newUrl);
+        }
+    }
+
+    function checkLoginState() {
+        const storedToken = localStorage.getItem('timecard_session_token');
+        const storedName = localStorage.getItem('timecard_username') || '同事';
+
+        if (storedToken) {
+            // Logged In
+            openSetupBtn.style.display = 'none';
+            userSection.style.display = 'flex';
+            userGreeting.textContent = `Hi, ${storedName}`;
+            sessionTokenInput.value = storedToken; // Pre-fill in modal
+        } else {
+            // Logged Out
+            openSetupBtn.style.display = 'flex';
+            userSection.style.display = 'none';
+            // Show setup guidance if not already open (and not just refreshed with params)
+            if (!document.querySelector('.modal-overlay.active')) {
+                setupModal.classList.add('active');
+            }
+        }
+    }
 
     function changeMonth(offset) {
         currentDate.setMonth(currentDate.getMonth() + offset);
@@ -605,23 +935,71 @@ javascript:(function(){
     }
 
     function openEntryModal(dateStr) {
+        // Prevent opening if not logged in
+        if (!localStorage.getItem('timecard_session_token')) {
+            setupModal.classList.add('active');
+            showToast('請先完成帳號連結');
+            return;
+        }
+
         selectedDateStr = dateStr;
         modalDateTitle.textContent = `${dateStr} 填報`;
+        
+        // Reset selections could be done here if needed
+        // workL1.value = ""; handleL1Change(); 
+
         entryModal.classList.add('active');
+    }
+
+    function generateMagicCode() {
+        // Detect current App URL to redirect back to
+        const appUrl = window.location.href.split('?')[0];
+        
+        const scriptContent = `
+javascript:(function(){
+    var t = sessionStorage.getItem('admin_sessionToken');
+    var n = sessionStorage.getItem('admin_name');
+    if(!t){ alert('❌ 抓不到金鑰！請確認您已登入公司系統。'); return; }
+    
+    /* 1. 嘗試自動回傳 (如果有 opener) */
+    try { window.opener.postMessage({ type: 'TIMECARD_LOGIN', token: t, name: n }, '*'); } catch(e) {}
+
+    /* 2. 顯示 Prompt 讓用戶複製 Token (確保用戶一定能拿到) */
+    var copy = prompt("✅ 成功！請複製下方金鑰 (Ctrl+C)，然後回到 App 貼上：", t);
+    
+    /* 3. 如果成功複製且是 App 開啟的視窗，嘗試關閉 */
+    if(copy !== null && window.opener) {
+        window.close();
+    }
+})();
+        `.trim();
+        magicCodeDisplay.textContent = scriptContent;
     }
 
     async function submitData() {
         const token = sessionTokenInput.value.trim();
         if (!token) {
-            showToast('❌ 請先連結帳號或輸入金鑰');
+            showToast('❌ 金鑰遺失，請重新連結帳號');
+            setupModal.classList.add('active');
             return;
         }
 
-        // Save Token (in case manually entered)
-        localStorage.setItem('timecard_session_token', token);
+        // Get Values from Cascading Dropdown
+        const selectedWorkId = workL3.value;
+        const selectedSupportId = supportCompanySelect.value;
+
+        if (!selectedWorkId) {
+            alert('請完整選擇工作項目 (需選到第三層)');
+            return;
+        }
+
+        if (!selectedSupportId) {
+            alert('請選擇支援公司');
+            return;
+        }
 
         const payload = {
-            "work_label_id": "1000002929",
+            "work_label_id": selectedWorkId,
             "date": selectedDateStr,
             "start_time": startTimeInput.value,
             "end_time": endTimeInput.value,
@@ -633,7 +1011,7 @@ javascript:(function(){
             "step": {
                 "stepNum": null, "img": []
             },
-            "support_company_id": "5000000004",
+            "support_company_id": selectedSupportId,
             "visit": {
                 "reason": "", "position": "", "description": "", "hcrm_meeting_id": null
             },
